@@ -1,58 +1,81 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Commonplace — Multi-User Blog
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+| Student information | Value |
+| --- | --- |
+| Full name | [Add your full name here] |
+| Matric number | 10MSS060 |
+| Course | TAU-SEN 305 — Advanced Web Application Development |
+| PHP | 8.3 or later (developed with PHP 8.4) |
+| Laravel | 13.17 |
 
-## About Laravel
+Commonplace is a multi-user blog where visitors can browse and search published stories, and registered writers can manage their own posts and comments. The same content is available through a versioned REST API protected by JWT bearer tokens.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Features
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- Public paginated story feed with category and full-text search filters.
+- Registration and sign-in for the Blade application.
+- Writers can create, edit, publish, unpublish, and delete their own posts.
+- Signed-in readers can comment on published stories and delete their own comments.
+- JSON API under `/api/v1` with public category/story reads and JWT-protected write operations.
+- Eloquent relationships, validation, API resources, ownership policies, factories, seed data, and feature tests.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Requirements
 
-## Learning Laravel
+- PHP 8.3+ with `pdo_sqlite` and `sodium` enabled.
+- Composer 2.7+.
+- Node.js 20+ and npm.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+On Windows, enable the PHP sodium extension in the `php.ini` used by the CLI by uncommenting `extension=sodium`, then open a new terminal. Check the setup with `php -m` and confirm `sodium` is listed.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Local setup
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+From the project directory:
 
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```powershell
+composer install
+Copy-Item .env.example .env
+php artisan key:generate
+php artisan jwt:secret
+php artisan migrate --seed
+npm install
+npm run build
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Open `http://127.0.0.1:8000`. Register an account through the site to create and manage posts. The seed command adds sample categories, public posts, and comments; it does not create a shared default-password account.
 
-## Contributing
+The starter `.env.example` uses SQLite. To use MySQL instead, update `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in `.env` before running migrations.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Run the feature suite with:
 
-## Code of Conduct
+```powershell
+php artisan test
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## REST API
 
-## Security Vulnerabilities
+The Postman-compatible collection is [`docs/api_collection.json`](docs/api_collection.json). Import it into Postman, set `base_url` to `http://127.0.0.1:8000/api/v1`, then register or log in to save a bearer token in the collection variables.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| Method | Endpoint | Access |
+| --- | --- | --- |
+| POST | `/auth/register` | Public |
+| POST | `/auth/login` | Public |
+| GET | `/auth/me` | JWT |
+| POST | `/auth/refresh` | JWT |
+| POST | `/auth/logout` | JWT |
+| GET | `/categories` | Public |
+| GET | `/posts?category=technology&search=laravel` | Public |
+| GET | `/posts/{id}` | Public (published posts only) |
+| POST | `/posts` | JWT |
+| PUT/PATCH | `/posts/{id}` | JWT; owner only |
+| DELETE | `/posts/{id}` | JWT; owner only |
+| POST | `/posts/{id}/comments` | JWT |
+| DELETE | `/comments/{id}` | JWT; comment owner only |
 
-## License
+Protected requests use `Authorization: Bearer <access_token>`. Create and update requests accept JSON. Invalid request data returns `422`; unauthenticated requests return `401`; ownership violations return `403`; missing or unpublished public content returns `404`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Screenshots and submission
+
+Save genuine screenshots of the running web interface and successful Postman JWT requests in [`screenshots/`](screenshots/). Do not include `.env`, access tokens, or other credentials in screenshots or commits. The API collection is included as the reproducible API proof.
+
+Before submitting the public repository URL, replace the full-name placeholder above and confirm the screenshots are present.
