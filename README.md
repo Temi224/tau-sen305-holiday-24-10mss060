@@ -2,17 +2,17 @@
 
 | Student information | Value |
 | --- | --- |
-| Full name | [Add your full name here] |
-| Matric number | 10MSS060 |
+| Full name | Isaac Ayomikun |
+| Matric number | 2410MSS060 |
 | Course | TAU-SEN 305 — Advanced Web Application Development |
-| PHP | 8.3 or later (developed with PHP 8.4) |
-| Laravel | 13.17 |
+| PHP | 8.3 or later (tested on PHP 8.4.22) |
+| Laravel | 13.50.0 |
 
 Commonplace is a multi-user blog where visitors can browse and search published stories, and registered writers can manage their own posts and comments. The same content is available through a versioned REST API protected by JWT bearer tokens.
 
 ## Features
 
-- Public paginated story feed with category and full-text search filters.
+- Public paginated story feed with category and title and body search filters.
 - Registration and sign-in for the Blade application.
 - Writers can create, edit, publish, unpublish, and delete their own posts.
 - Signed-in readers can comment on published stories and delete their own comments.
@@ -23,21 +23,22 @@ Commonplace is a multi-user blog where visitors can browse and search published 
 
 - PHP 8.3+ with `pdo_sqlite` and `sodium` enabled.
 - Composer 2.7+.
-- Node.js 20+ and npm.
+- Node.js 22.12+ and npm.
 
 On Windows, enable the PHP sodium extension in the `php.ini` used by the CLI by uncommenting `extension=sodium`, then open a new terminal. Check the setup with `php -m` and confirm `sodium` is listed.
 
 ## Local setup
 
-From the project directory:
+For a fresh clone, run these commands from the project directory. Keep existing application and JWT keys when updating an existing installation.
 
 ```powershell
 composer install
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 php artisan key:generate
 php artisan jwt:secret
+if (!(Test-Path database/database.sqlite)) { New-Item -ItemType File database/database.sqlite }
 php artisan migrate --seed
-npm install
+npm ci
 npm run build
 php artisan serve
 ```
@@ -54,7 +55,7 @@ php artisan test
 
 ## REST API
 
-The Postman-compatible collection is [`docs/api_collection.json`](docs/api_collection.json). Import it into Postman, set `base_url` to `http://127.0.0.1:8000/api/v1`, then register or log in to save a bearer token in the collection variables.
+The Postman-compatible collection is [`docs/api_collection.json`](docs/api_collection.json). Import it into Postman, set `base_url` to `http://127.0.0.1:8000/api/v1`, and run the entire collection in order against a seeded development database. Register generates a unique demo account. Login and refresh save the active bearer token for subsequent requests. The collection creates and removes a post and comment before logging out. The demo account remains in the development database.
 
 | Method | Endpoint | Access |
 | --- | --- | --- |
@@ -74,8 +75,17 @@ The Postman-compatible collection is [`docs/api_collection.json`](docs/api_colle
 
 Protected requests use `Authorization: Bearer <access_token>`. Create and update requests accept JSON. Invalid request data returns `422`; unauthenticated requests return `401`; ownership violations return `403`; missing or unpublished public content returns `404`.
 
-## Screenshots and submission
+The collection also runs with Postman's Newman CLI. With the local server running, use a second terminal.
 
-Save genuine screenshots of the running web interface and successful Postman JWT requests in [`screenshots/`](screenshots/). Do not include `.env`, access tokens, or other credentials in screenshots or commits. The API collection is included as the reproducible API proof.
+```powershell
+npx --yes newman@6 run docs/api_collection.json
+```
 
-Before submitting the public repository URL, replace the full-name placeholder above and confirm the screenshots are present.
+## Screenshots
+
+- [Desktop homepage](screenshots/home.png) and [mobile homepage](screenshots/mobile.png)
+- [Published story and comments](screenshots/post-comments.png)
+- [Author dashboard](screenshots/my-writing.png)
+- [Postman collection run with Newman](screenshots/postman-newman-jwt.png) covering JWT registration, login, identity, refresh, protected writes and logout
+
+The screenshots use a separate seeded SQLite database. The Newman run used a local server on port 18764. The collection defaults to port 8000.
