@@ -88,4 +88,16 @@ npx --yes newman@6 run docs/api_collection.json
 - [Author dashboard](screenshots/my-writing.png)
 - [Postman collection run with Newman](screenshots/postman-newman-jwt.png) covering JWT registration, login, identity, refresh, protected writes and logout
 
-The screenshots use a separate seeded SQLite database. The Newman run used a local server on port 18764. The collection defaults to port 8000.
+### Postman Desktop JWT tests
+
+These requests used the Lightweight API Client on port 18765 with disposable accounts. The login screenshot shows the test results so the bearer token stays private.
+
+| Request | Result |
+| --- | --- |
+| GET /auth/me without a token | [401 Unauthorized](screenshots/postman-unauthorized.png) |
+| POST /auth/login | [200 OK, all three JWT checks passed](screenshots/postman-login.png) |
+| GET /auth/me with a bearer token | [200 OK, authenticated user](screenshots/postman-authenticated.png) |
+| POST /auth/logout | [200 OK, signed out](screenshots/postman-logout.png) |
+| GET /auth/me with the revoked token | [401 Unauthorized](screenshots/postman-after-logout.png) |
+
+The screenshots use isolated seeded SQLite databases. The Newman run used a local server on port 18764. The collection defaults to port 8000.
