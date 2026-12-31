@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\PostFilterRequest;
 use App\Http\Resources\PostResource;
 use App\Models\Post;
 use Illuminate\Http\JsonResponse;
@@ -12,25 +13,21 @@ use Illuminate\Http\Response;
 
 class PostController extends Controller
 {
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(PostFilterRequest $request): AnonymousResourceCollection
     {
-        $filters = $request->validate([
-            'category' => ['sometimes', 'string', 'max:255'],
-            'search' => ['sometimes', 'string', 'max:100'],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
+        $filters = $request->validated();
 
         $posts = Post::query()
             ->published()
             ->with(['category', 'user'])
-            ->when($filters['category'] ?? null, fn ($query, $slug) => $query->whereHas(
+            ->when(isset($filters['category']), fn ($query) => $query->whereHas(
                 'category',
-                fn ($categoryQuery) => $categoryQuery->where('slug', $slug),
+                fn ($categoryQuery) => $categoryQuery->where('slug', $filters['category']),
             ))
-            ->when($filters['search'] ?? null, fn ($query, $term) => $query->where(
+            ->when(isset($filters['search']), fn ($query) => $query->where(
                 fn ($searchQuery) => $searchQuery
-                    ->where('title', 'like', '%'.$term.'%')
-                    ->orWhere('body', 'like', '%'.$term.'%'),
+                    ->where('title', 'like', '%'.$filters['search'].'%')
+                    ->orWhere('body', 'like', '%'.$filters['search'].'%'),
             ))
             ->latest('published_at')
             ->paginate($filters['per_page'] ?? 10)

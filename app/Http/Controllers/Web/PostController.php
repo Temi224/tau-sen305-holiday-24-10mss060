@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\PostFilterRequest;
 use App\Models\Category;
 use App\Models\Post;
 use Illuminate\Contracts\View\View;
@@ -11,24 +12,21 @@ use Illuminate\Http\Request;
 
 class PostController extends Controller
 {
-    public function index(Request $request): View
+    public function index(PostFilterRequest $request): View
     {
-        $filters = $request->validate([
-            'category' => ['sometimes', 'string', 'max:255'],
-            'search' => ['sometimes', 'string', 'max:100'],
-        ]);
+        $filters = $request->validated();
 
         $posts = Post::query()
             ->published()
             ->with(['category', 'user'])
-            ->when($filters['category'] ?? null, fn ($query, $slug) => $query->whereHas(
+            ->when(isset($filters['category']), fn ($query) => $query->whereHas(
                 'category',
-                fn ($categoryQuery) => $categoryQuery->where('slug', $slug),
+                fn ($categoryQuery) => $categoryQuery->where('slug', $filters['category']),
             ))
-            ->when($filters['search'] ?? null, fn ($query, $term) => $query->where(
+            ->when(isset($filters['search']), fn ($query) => $query->where(
                 fn ($searchQuery) => $searchQuery
-                    ->where('title', 'like', '%'.$term.'%')
-                    ->orWhere('body', 'like', '%'.$term.'%'),
+                    ->where('title', 'like', '%'.$filters['search'].'%')
+                    ->orWhere('body', 'like', '%'.$filters['search'].'%'),
             ))
             ->latest('published_at')
             ->paginate(8)

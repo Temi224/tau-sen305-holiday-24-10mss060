@@ -13,6 +13,28 @@ class ApiBlogTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_blank_filters_are_ignored_and_zero_is_a_search_term(): void
+    {
+        $category = Category::factory()->create(['slug' => 'design']);
+        $post = Post::factory()->published()->for($category)->create(['title' => 'Design 101']);
+        Post::factory()->published()->for(Category::factory()->create(['slug' => 'writing']))->create([
+            'title' => 'Writing tips', 'body' => 'Tell a story.',
+        ]);
+
+        foreach (['search=0&category=', 'search=&category=design'] as $query) {
+            $this->getJson('/api/v1/posts?'.$query)->assertOk()
+                ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $post->id);
+        }
+
+        $this->getJson('/api/v1/posts?search=&category=')->assertOk()->assertJsonCount(2, 'data');
+    }
+
+    public function test_invalid_filters_and_page_size_return_422(): void
+    {
+        $this->getJson('/api/v1/posts?category[]=design&search[]=word&per_page=51')
+            ->assertUnprocessable()->assertJsonValidationErrors(['category', 'search', 'per_page']);
+    }
+
     public function test_public_posts_can_be_filtered_and_drafts_are_hidden(): void
     {
         $category = Category::factory()->create(['slug' => 'technology']);

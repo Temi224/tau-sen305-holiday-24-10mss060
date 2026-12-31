@@ -13,6 +13,22 @@ class WebBlogTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_visitors_can_search_filter_by_topic_or_clear_both_fields(): void
+    {
+        $topic = Category::factory()->create(['slug' => 'design']);
+        Post::factory()->published()->for($topic)->create(['title' => 'Typography basics', 'body' => 'Choosing readable fonts.']);
+        Post::factory()->published()->for(Category::factory()->create(['slug' => 'coding']))->create([
+            'title' => 'Laravel routing',
+        ]);
+
+        $this->get('/?search=Laravel&category=')->assertOk()
+            ->assertSeeText('Laravel routing')->assertDontSeeText('Typography basics');
+        $this->get('/?search=&category=design')->assertOk()
+            ->assertSeeText('Typography basics')->assertDontSeeText('Laravel routing');
+        $this->get('/?search=&category=')->assertOk()
+            ->assertSeeText('Typography basics')->assertSeeText('Laravel routing');
+    }
+
     public function test_visitors_can_register_sign_in_and_sign_out(): void
     {
         $this->get('/register')->assertOk();
