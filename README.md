@@ -3,16 +3,18 @@
 | Student information | Value |
 | --- | --- |
 | Full name | Isaac Ayomikun |
-| Matric number | 2410MSS060 |
+| Matric number | 24/10MSS060 |
 | Course | TAU-SEN 305 — Advanced Web Application Development |
 | PHP | 8.3 or later (tested on PHP 8.4.22) |
 | Laravel | 13.50.0 |
+| Database | MySQL |
+| API testing | Postman Desktop |
 
 Commonplace is a multi-user blog where visitors can browse and search published stories, and registered writers can manage their own posts and comments. The same content is available through a versioned REST API protected by JWT bearer tokens.
 
 ## Features
 
-- Public paginated story feed with category and title and body search filters.
+- Browse published stories by category or search their titles and bodies.
 - Registration and sign-in for the Blade application.
 - Writers can create, edit, publish, unpublish, and delete their own posts.
 - Signed-in readers can comment on published stories and delete their own comments.
@@ -21,7 +23,8 @@ Commonplace is a multi-user blog where visitors can browse and search published 
 
 ## Requirements
 
-- PHP 8.3+ with `pdo_sqlite` and `sodium` enabled.
+- PHP 8.3+ with `pdo_mysql` and `sodium` enabled. Enable `pdo_sqlite` for the automated tests.
+- MySQL running locally.
 - Composer 2.7+.
 - Node.js 22.12+ and npm.
 
@@ -29,14 +32,24 @@ On Windows, enable the PHP sodium extension in the `php.ini` used by the CLI by 
 
 ## Local setup
 
-For a fresh clone, run these commands from the project directory. Keep existing application and JWT keys when updating an existing installation.
+Start MySQL and create an empty database in your MySQL client.
+
+```sql
+CREATE DATABASE commonplace CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+For a fresh clone, run these commands from the project directory in PowerShell.
 
 ```powershell
 composer install
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Set `DB_USERNAME` and `DB_PASSWORD` in `.env` to your local MySQL credentials. The example uses `commonplace` on `127.0.0.1:3306`. Adjust the database name, host and port if needed. Generate keys only for a new installation.
+
+```powershell
 php artisan key:generate
 php artisan jwt:secret
-if (!(Test-Path database/database.sqlite)) { New-Item -ItemType File database/database.sqlite }
 php artisan migrate --seed
 npm ci
 npm run build
@@ -45,9 +58,7 @@ php artisan serve
 
 Open `http://127.0.0.1:8000`. Register an account through the site to create and manage posts. The seed command adds sample categories, public posts, and comments; it does not create a shared default-password account.
 
-The starter `.env.example` uses SQLite. To use MySQL instead, update `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in `.env` before running migrations.
-
-Run the feature suite with:
+The feature tests use an isolated in-memory SQLite database. Run them from the project directory.
 
 ```powershell
 php artisan test
@@ -55,7 +66,7 @@ php artisan test
 
 ## REST API
 
-The Postman-compatible collection is [`docs/api_collection.json`](docs/api_collection.json). Import it into Postman, set `base_url` to `http://127.0.0.1:8000/api/v1`, and run the entire collection in order against a seeded development database. Register generates a unique demo account. Login and refresh save the active bearer token for subsequent requests. The collection creates and removes a post and comment before logging out. The demo account remains in the development database.
+The Postman collection is [`docs/api_collection.json`](docs/api_collection.json). Import it into Postman, set `base_url` to `http://127.0.0.1:8000/api/v1`, and run the entire collection in order against a seeded development database. Register generates a unique demo account. Login and refresh save the active bearer token for subsequent requests. The collection creates and removes a post and comment before logging out. The demo account remains in the development database.
 
 | Method | Endpoint | Access |
 | --- | --- | --- |
@@ -75,29 +86,48 @@ The Postman-compatible collection is [`docs/api_collection.json`](docs/api_colle
 
 Protected requests use `Authorization: Bearer <access_token>`. Create and update requests accept JSON. Invalid request data returns `422`; unauthenticated requests return `401`; ownership violations return `403`; missing or unpublished public content returns `404`.
 
-The collection also runs with Postman's Newman CLI. With the local server running, use a second terminal.
-
-```powershell
-npx --yes newman@6 run docs/api_collection.json
-```
-
 ## Screenshots
 
-- [Desktop homepage](screenshots/home.png) and [mobile homepage](screenshots/mobile.png)
-- [Published story and comments](screenshots/post-comments.png)
-- [Author dashboard](screenshots/my-writing.png)
-- [Postman collection run with Newman](screenshots/postman-newman-jwt.png) covering JWT registration, login, identity, refresh, protected writes and logout
+### Web application
 
-### Postman Desktop JWT tests
+#### Published stories, search and category filter
 
-These requests used the Lightweight API Client on port 18765 with disposable accounts. The login screenshot shows the test results so the bearer token stays private.
+![Desktop homepage with the search bar, topic filter and published stories](screenshots/home.png)
 
-| Request | Result |
-| --- | --- |
-| GET /auth/me without a token | [401 Unauthorized](screenshots/postman-unauthorized.png) |
-| POST /auth/login | [200 OK, all three JWT checks passed](screenshots/postman-login.png) |
-| GET /auth/me with a bearer token | [200 OK, authenticated user](screenshots/postman-authenticated.png) |
-| POST /auth/logout | [200 OK, signed out](screenshots/postman-logout.png) |
-| GET /auth/me with the revoked token | [401 Unauthorized](screenshots/postman-after-logout.png) |
+#### Mobile layout
 
-The screenshots use isolated seeded SQLite databases. The Newman run used a local server on port 18764. The collection defaults to port 8000.
+<img src="screenshots/mobile.png" alt="Mobile homepage with responsive navigation and filters" width="390">
+
+#### Story and comments
+
+![A published story with its reader comments](screenshots/post-comments.png)
+
+#### Author dashboard
+
+![My writing dashboard with options to view, edit and delete a post](screenshots/my-writing.png)
+
+### JWT authentication in Postman Desktop
+
+These screenshots show requests made with Postman Desktop's Lightweight API Client against an isolated test server on port 18765. The collection uses port 8000 by default.
+
+#### Access without a token
+
+![GET /auth/me returns 401 Unauthorized without a bearer token](screenshots/postman-unauthorized.png)
+
+#### Login and token checks
+
+The Tests tab shows all three checks passing without displaying the token.
+
+![POST /auth/login returns 200 OK and passes the bearer token and JWT format checks](screenshots/postman-login.png)
+
+#### Authenticated profile
+
+![GET /auth/me returns 200 OK and the signed-in user's profile](screenshots/postman-authenticated.png)
+
+#### Logout
+
+![POST /auth/logout returns 200 OK and confirms sign-out](screenshots/postman-logout.png)
+
+#### Access after logout
+
+![GET /auth/me returns 401 Unauthorized when the revoked token is reused](screenshots/postman-after-logout.png)
